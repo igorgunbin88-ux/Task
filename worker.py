@@ -57,8 +57,10 @@ class Default(WorkerEntrypoint):
         portfolio.app.config["SESSION_COOKIE_SECURE"] = True
 
         # Never trust a client-supplied verification header.
-        headers = Headers.new(request.headers)
-        headers.delete("X-Worker-Admin-Verified")
+        headers = Headers.new()
+        for header_name, header_value in request.headers.entries():
+            if header_name.lower() != "x-worker-admin-verified":
+                headers.set(header_name, header_value)
 
         url = URL.new(request.url)
         if request.method == "POST" and url.pathname == "/admin/login":
