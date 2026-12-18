@@ -152,43 +152,58 @@ portfolio_site/
 
 ---
 
-## 8. Публикация через Cloudflare Workers (Flask)
 
-Для публикации Flask-приложения используется **Python Workers**. Это не Cloudflare Pages: обычный статический деплой не запускает Flask.
+## 8. Публикация через Cloudflare Workers без R2
+
+Для запуска Flask используется Python Workers. Данные профиля, увлечений и фотографии сохраняются в уже подключённую базу Cloudflare D1. Отдельный R2 bucket не нужен.
+
+### Ограничение фотографий
+
+D1 ограничивает размер одной строки 2 000 000 байт. Поэтому для загружаемых изображений в Cloudflare-версии действует ограничение **1,2 МБ на один файл**. JPG, PNG и WebP поддерживаются. Для портфолио это подходит, но большие исходники перед загрузкой нужно уменьшать. Локальная версия на Flask продолжает использовать прежнюю обработку изображений и лимит 8 МБ.
 
 ### Подготовка Cloudflare
 
-1. В Cloudflare открой **R2 Object Storage** и создай bucket с точным именем:
-   `task-portfolio-uploads`.
-2. В настройках Worker открой **Settings → Variables and Secrets** и добавь два Production secret:
-   - `SECRET_KEY` — случайная длинная строка. Её можно создать локально командой `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-   - `ADMIN_PASSWORD` — придумай отдельный сложный пароль для входа в админку.
-3. Проверь, что у Worker включена привязка D1 с именем `DB`, указывающая на базу `portfolio_db`. Идентификатор D1 уже указан в `wrangler.jsonc`.
-4. Имя Worker в Cloudflare должно быть `task`, как в `wrangler.jsonc`.
+1. Открой **Workers & Pages** и выбери Worker с именем `task`.
+2. В настройках Worker открой **Settings → Variables and Secrets**.
+3. Добавь два Production secret:
+   - `SECRET_KEY` — длинная случайная строка. Создать её можно на своём компьютере командой `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+   - `ADMIN_PASSWORD` — новый сложный пароль админки. Это отдельный пароль для опубликованной версии.
+4. В **Bindings** оставь только D1 binding:
+   - Type: D1 database
+   - Variable name: `DB`
+   - Database: `portfolio_db`
+5. Удали привязку R2, если ранее успел её создать. В этом варианте она не используется.
+6. Имя Worker должно быть `task`, как в `wrangler.jsonc`.
 
-### Настройка Git-интеграции Cloudflare
+### Настройка Git-интеграции
 
-Открой **Workers & Pages → task → Settings → Builds** и укажи:
+Открой **Workers & Pages → task → Settings → Builds** и проверь:
 
-- **Build command:** `pip install uv && uv sync`
-- **Deploy command:** `uv run pywrangler deploy`
 - **Root directory:** `/` (корень репозитория).
+- **Build command:** `pip install uv && uv sync`.
+- **Deploy command:** `uv run pywrangler deploy`.
+- **Production branch:** `main`.
 
-Сохрани настройки. После этого новый commit в подключённую ветку запустит сборку Python Worker, а не поиск папки со статическими HTML-файлами.
+Сохрани настройки. После слияния Pull Request с основной веткой Cloudflare должен начать новую сборку. При последующих изменениях новые commit в `main` будут запускать публикацию автоматически.
 
-### Публичный адрес
+### Публичная ссылка
 
-После успешной публикации открой настройки Worker → **Domains & Routes** и включи адрес `workers.dev`, если он ещё не включён. Для демонстрации можно использовать выданный адрес `https://task.<твой-субдомен>.workers.dev`.
+После успешной публикации открой **Settings → Domains & Routes** и включи `workers.dev). Адрес будет похож на `https://task.<твой-субдомен>.workers.dev`.
 
 ### Где хранятся данные
 
-- Текст профиля и страницы увлечений — Cloudflare D1 (`portfolio_db`).
-- Фотографии профиля, обложки и галерей — Cloudflare R2 (`task-portfolio-uploads`).
-- CSS — Workers Static Assets.
-- Игра Byte Snake продолжает работать как обычная HTML/JavaScript-страница.
+- Тексты профиля, страницы увлечений и данные фотографий — Cloudflare D1 (`portfolio_db`).
+- CSS и остальные обычные статические файлы — Workers Static Assets.
+- Игра Byte Snake — HTML и JavaScript, работает в браузере.
 
-При первом обращении Worker создаёт необходимые таблицы и добавляет стартовый профиль и семь страниц увлечений, если база D1 ещё пустая. Локальный файл `instance/portfolio.sqlite3` автоматически не переносится в D1: перед переездом существующие данные нужно отдельно экспортировать и импортировать.
+При первом обращении Worker создаёт таблицы, а если база пустая — добавляет стартовый профиль и семь страниц увлечений. Локальный файл `instance/portfolio.sqlite3` автоматически не переносится в D1. Если в локальной версии уже есть нужные изменения, их потребуется перенести отдельно.
+
+### Лимиты бесплатного D1
+
+На бесплатном плане Cloudflare D1 указывает лимит 500 МБ на базу, 5 млн прочитанных строк в день, 100 000 записанных строк в день и 2 000 000 байт на одну строку. Не загружай сюда большие оригиналы фотографий. Перед важными изменениями делай резервные копии базы.
+
+Официальные сведения о лимитах: https://developers.cloudflare.com/d1/platform/limits/
 
 ### Локальный запуск
 
-Обычный запуск Windows через `setup.bat` и `run.bat` остаётся прежним. Локальная версия продолжает использовать SQLite и папку `static/uploads`; Cloudflare-версия использует D1 и R2.
+Обычный запуск Windows через `setup.bat` и `run.bat` остаётся прежним. Локальная версия продолжает использовать SQLite и папку `static/uploads`; Cloudflare-версия использует D1.

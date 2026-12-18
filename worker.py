@@ -2,12 +2,13 @@ from workers import WorkerEntrypoint, wsgi
 from werkzeug.security import generate_password_hash
 
 import app as portfolio
-from cloudflare_adapter import remove_r2_image, save_r2_image, serve_static
+from cloudflare_adapter import remove_d1_image, save_d1_image, serve_static
 
 
-# Uploaded photos are stored in R2; static CSS files are served by Workers Assets.
-portfolio.save_image = save_r2_image
-portfolio.remove_image = remove_r2_image
+# Uploaded photos are stored in the existing D1 database.
+# CSS and other static files are served through Workers Static Assets.
+portfolio.save_image = save_d1_image
+portfolio.remove_image = remove_d1_image
 portfolio.app.view_functions["static"] = serve_static
 
 
@@ -23,7 +24,6 @@ class Default(WorkerEntrypoint):
                 status=500,
             )
 
-        # Flask reads its session secret before executing before_request handlers.
         portfolio.app.config["SECRET_KEY"] = str(secret_key)
         portfolio.app.config["SESSION_COOKIE_SECURE"] = True
         portfolio.ADMIN_PASSWORD_HASH = generate_password_hash(str(admin_password))

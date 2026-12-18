@@ -13,7 +13,7 @@
         <label>Основной текст<textarea name="body" rows="10" placeholder="Расскажи, почему тебе интересно это направление...">{{ hobby.body if hobby else '' }}</textarea><small>Пустая строка создаёт новый абзац.</small></label>
         <div class="form-section-title form-section-spaced"><span>02</span><strong>Обложка</strong></div>
         {% if hobby and hobby.cover_image %}<div class="current-cover"><img src="{{ url_for('static', filename='uploads/' ~ hobby.cover_image) }}" alt="Текущая обложка"><span>Текущая обложка. Новая заменит её.</span></div>{% endif %}
-        <label class="upload-field">Загрузить обложку<input type="file" name="cover_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><small>JPG, PNG или WebP. До 8 МБ на изображение.</small></label>
+        <label class="upload-field">Загрузить обложку<input type="file" name="cover_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><small>JPG, PNG или WebP. Для Cloudflare-версии — до 1,2 МБ.</small></label>
         <div class="form-section-title form-section-spaced"><span>03</span><strong>Отображение</strong></div>
         <label>Порядок в списке<input type="number" name="sort_order" value="{{ hobby.sort_order if hobby else 0 }}" min="0" max="999"></label>
         <label class="checkbox-label"><input type="checkbox" name="is_published" {% if not hobby or hobby.is_published %}checked{% endif %}><span>Опубликовать страницу на сайте</span></label>
@@ -26,7 +26,7 @@
         <p class="admin-form-note">Загрузи несколько фотографий — они появятся внизу этой страницы.</p>
         <form method="post" action="{{ url_for('admin_gallery_upload', hobby_id=hobby.id) }}" enctype="multipart/form-data" class="gallery-upload-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label class="upload-field">Выбрать фотографии<input type="file" name="images" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple required><small>До 8 фотографий за раз, каждая до 8 МБ.</small></label>
+            <label class="upload-field">Выбрать фотографии<input type="file" name="images" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple required><small>До 8 фотографий за раз, каждая до 1,2 МБ в Cloudflare.</small></label>
             <button class="button button-dark" type="submit">Загрузить фотографии <span>↑</span></button>
         </form>
         {% if gallery %}

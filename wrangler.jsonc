@@ -15,11 +15,5 @@
       "database_name": "portfolio_db",
       "database_id": "71ecf446-66df-478d-9c5d-4c2cdcb8ad3d"
     }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "UPLOADS",
-      "bucket_name": "task-portfolio-uploads"
-    }
   ]
 }

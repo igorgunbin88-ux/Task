@@ -104,6 +104,13 @@ def init_db(db=None):
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (hobby_id) REFERENCES hobbies(id) ON DELETE CASCADE
         );
+
+        CREATE TABLE IF NOT EXISTS media_files (
+            filename TEXT PRIMARY KEY,
+            content_type TEXT NOT NULL,
+            data_base64 TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
         """
     )
 
