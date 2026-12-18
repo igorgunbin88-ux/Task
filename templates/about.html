@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Обо мне — {{ profile.name }}{% endblock %}
+{% block content %}
+<section class="page-hero compact-hero">
+    <div class="eyebrow"><span class="eyebrow-line"></span> ЗНАКОМСТВО</div>
+    <h1>Немного <span>обо мне.</span></h1>
+    <p>Человек за проектами, интересами и бесконечными вкладками в браузере.</p>
+</section>
+<section class="about-layout section-block">
+    <div class="about-photo-wrap">
+        {% if profile.avatar %}<img src="{{ url_for('static', filename='uploads/' ~ profile.avatar) }}" alt="Фотография {{ profile.name }}" class="about-photo">{% else %}<div class="about-photo-placeholder"><span>{{ profile.name[:1]|upper }}</span><small>ЛИЧНОЕ ПОРТФОЛИО</small></div>{% endif %}
+        <div class="photo-caption"><span>01</span> {{ profile.name }}</div>
+    </div>
+    <div class="about-copy">
+        <div class="section-kicker">КТО Я</div>
+        <h2>{{ profile.name }}<span class="accent-period">.</span></h2>
+        <p class="about-role">{{ profile.role }}</p>
+        <div class="long-text">{{ profile.about_full }}</div>
+        <div class="about-facts">
+            {% if profile.city %}<div><span>МЕСТО</span><strong>{{ profile.city }}</strong></div>{% endif %}
+            <div><span>ИНТЕРЕСЫ</span><strong>Технологии · Игры · Идеи</strong></div>
+            <div><span>ПРИНЦИП</span><strong>Постоянно учиться новому</strong></div>
+        </div>
+        <a class="text-link" href="{{ url_for('hobbies_page') }}">Посмотреть мои увлечения <span>↗</span></a>
+    </div>
+</section>
+<section class="about-bottom section-block">
+    <div class="section-kicker">МОЯ ФОРМУЛА</div>
+    <div class="formula-grid"><div><span>01</span><strong>Изучать</strong><p>Разбираться в новых идеях и инструментах.</p></div><div><span>02</span><strong>Пробовать</strong><p>Не бояться экспериментов и прототипов.</p></div><div><span>03</span><strong>Создавать</strong><p>Превращать знания в реальные проекты.</p></div></div>
+</section>
+{% endblock %}

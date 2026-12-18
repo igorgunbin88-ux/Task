@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}{{ profile.name }} — личное портфолио{% endblock %}
+{% block content %}
+<section class="hero-section">
+    <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> ЛИЧНОЕ ПОРТФОЛИО</div>
+        <h1>Привет,<br>я <span>{{ profile.name }}</span><b class="accent-period">.</b></h1>
+        <p class="hero-role">{{ profile.role }}</p>
+        <p class="hero-description">{{ profile.tagline }}</p>
+        <div class="hero-actions">
+            <a class="button button-primary" href="{{ url_for('hobbies_page') }}">Исследовать увлечения <span>↗</span></a>
+            <a class="text-link" href="{{ url_for('about') }}">Больше обо мне <span>→</span></a>
+        </div>
+        <div class="hero-note"><span class="status-pulse"></span> Открыт к новым идеям и проектам</div>
+    </div>
+    <div class="hero-art">
+        <div class="art-orbit orbit-one"></div>
+        <div class="art-orbit orbit-two"></div>
+        <div class="art-card">
+            {% if profile.avatar %}
+                <img class="hero-avatar" src="{{ url_for('static', filename='uploads/' ~ profile.avatar) }}" alt="Фотография {{ profile.name }}">
+            {% else %}
+                <div class="avatar-placeholder"><span>{{ profile.name[:1]|upper }}</span><small>YOUR<br>SPACE</small></div>
+            {% endif %}
+            <div class="art-card-caption"><span>01 / ПОРТФОЛИО</span><strong>Идеи становятся<br>проектами.</strong></div>
+        </div>
+        <div class="floating-tag tag-top">curiosity <span>↗</span></div>
+        <div class="floating-tag tag-bottom"><span class="tag-star">✳</span> always learning</div>
+        <div class="art-coordinate">50° 06' N<br>8° 40' E</div>
+    </div>
+    <div class="hero-bottom-label"><span>SCROLL TO EXPLORE</span><span class="scroll-arrow">↓</span></div>
+</section>
+
+<section class="intro-strip">
+    <div class="section-kicker">НЕМНОГО ОБО МНЕ</div>
+    <p>{{ profile.about_short }}</p>
+    <a class="round-link" href="{{ url_for('about') }}" aria-label="Перейти на страницу обо мне">↗</a>
+</section>
+
+<section class="section-block home-interests">
+    <div class="section-heading">
+        <div><div class="section-kicker">ЗА ПРЕДЕЛАМИ УЧЁБЫ</div><h2>То, что меня <span>увлекает.</span></h2></div>
+        <a class="text-link" href="{{ url_for('hobbies_page') }}">Все увлечения <span>↗</span></a>
+    </div>
+    <div class="hobby-grid home-grid">
+        {% for hobby in hobbies %}
+            <a class="hobby-card" href="{{ url_for('hobby_detail', slug=hobby.slug) }}">
+                <div class="hobby-card-visual visual-{{ loop.index }}">
+                    {% if hobby.cover_image %}<img src="{{ url_for('static', filename='uploads/' ~ hobby.cover_image) }}" alt="" loading="lazy">{% else %}<span class="visual-index">0{{ loop.index }}</span><span class="visual-glyph">{{ ['⌘','{ }','✳','◈'][loop.index0] }}</span>{% endif %}
+                    <span class="card-arrow">↗</span>
+                </div>
+                <div class="hobby-card-info"><div><h3>{{ hobby.title }}</h3><p>{{ hobby.subtitle }}</p></div><span class="card-number">0{{ loop.index }}</span></div>
+            </a>
+        {% else %}
+            <p>Пока нет опубликованных увлечений.</p>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="quote-band">
+    <span class="quote-symbol">“</span>
+    <p>Интерес начинается с вопроса.<br><em>Развитие — с попытки найти ответ.</em></p>
+    <span class="quote-caption">МОЙ ПОДХОД</span>
+</section>
+
+<section class="home-contact section-block">
+    <div><div class="section-kicker">ЕСТЬ ИДЕЯ?</div><h2>Давай знакомиться.</h2><p>Оставил здесь немного информации о себе и своих интересах.</p></div>
+    <a class="button button-dark" href="{{ url_for('contacts') }}">Контактная информация <span>↗</span></a>
+</section>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Редактирование профиля — {{ profile.name }}{% endblock %}
+{% block content %}
+<section class="admin-page narrow-admin-page">
+    <a class="back-link" href="{{ url_for('admin_dashboard') }}">← Панель управления</a>
+    <div class="admin-form-heading"><div class="section-kicker">ЛИЧНАЯ ИНФОРМАЦИЯ</div><h1>Редактировать <span>профиль.</span></h1><p>Эти данные отображаются на главной странице, в разделе «Обо мне» и в контактах.</p></div>
+    <form method="post" enctype="multipart/form-data" class="admin-form-card">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-section-title"><span>01</span><strong>Основная информация</strong></div>
+        <div class="form-grid">
+            <label>Имя или псевдоним<input type="text" name="name" value="{{ profile.name }}" required maxlength="80"></label>
+            <label>Статус / специальность<input type="text" name="role" value="{{ profile.role }}" required maxlength="120"></label>
+        </div>
+        <label>Короткая фраза на главной<textarea name="tagline" rows="2" maxlength="250">{{ profile.tagline }}</textarea></label>
+        <label>Кратко обо мне<textarea name="about_short" rows="3" maxlength="600">{{ profile.about_short }}</textarea></label>
+        <label>Полный текст «Обо мне»<textarea name="about_full" rows="7">{{ profile.about_full }}</textarea><small>Новый абзац можно начать с пустой строки.</small></label>
+        <div class="form-section-title form-section-spaced"><span>02</span><strong>Контакты</strong></div>
+        <div class="form-grid">
+            <label>Город<input type="text" name="city" value="{{ profile.city }}" maxlength="100" placeholder="Например, Берлин"></label>
+            <label>Email<input type="email" name="email" value="{{ profile.email }}" maxlength="160" placeholder="name@example.com"></label>
+        </div>
+        <label>Telegram<input type="text" name="telegram" value="{{ profile.telegram }}" maxlength="100" placeholder="@username"></label>
+        <div class="form-section-title form-section-spaced"><span>03</span><strong>Фотография профиля</strong></div>
+        {% if profile.avatar %}<div class="current-avatar"><img src="{{ url_for('static', filename='uploads/' ~ profile.avatar) }}" alt="Текущая фотография"><span>Текущая фотография. Новая заменит её.</span></div>{% endif %}
+        <label class="upload-field">Загрузить фотографию<input type="file" name="avatar" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><small>JPG, PNG или WebP. Изображение автоматически оптимизируется.</small></label>
+        <div class="form-actions"><a class="button button-outline" href="{{ url_for('admin_dashboard') }}">Отмена</a><button class="button button-primary" type="submit">Сохранить профиль <span>↗</span></button></div>
+    </form>
+</section>
+{% endblock %}

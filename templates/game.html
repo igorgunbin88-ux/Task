@@ -1,0 +1,378 @@
+{% extends 'base.html' %}
+{% block title %}Byte Snake — мини-игра{% endblock %}
+{% block content %}
+<section class="game-page">
+    <div class="game-intro">
+        <div class="eyebrow"><span class="eyebrow-line"></span> НЕБОЛЬШАЯ ПАУЗА</div>
+        <h1>Byte <span>Snake.</span></h1>
+        <p>Собирай светящиеся фрагменты, увеличивай длину змейки и постарайся побить собственный рекорд.</p>
+    </div>
+
+    <div class="snake-layout">
+        <section class="snake-panel" aria-label="Игра Змейка">
+            <div class="snake-topline">
+                <div class="snake-label">BYTE SNAKE <span>ARCADE / 001</span></div>
+                <div class="snake-scoreboard">
+                    <div><small>СЧЁТ</small><strong id="snake-score">0</strong></div>
+                    <div><small>РЕКОРД</small><strong id="snake-best">0</strong></div>
+                </div>
+            </div>
+
+            <div class="snake-board-wrap">
+                <canvas id="snake-canvas" width="600" height="600" role="img" aria-label="Игровое поле. Управляй змейкой с клавиатуры или кнопками ниже."></canvas>
+            </div>
+
+            <div class="snake-actions">
+                <button class="button button-primary" id="snake-start" type="button">Начать игру <span>→</span></button>
+                <button class="button button-outline" id="snake-pause" type="button" disabled>Пауза</button>
+                <button class="button button-outline" id="snake-reset" type="button">Заново</button>
+            </div>
+            <p class="snake-status" id="snake-status" aria-live="polite">Нажми «Начать игру», чтобы начать.</p>
+        </section>
+
+        <aside class="snake-info">
+            <div class="eyebrow"><span class="eyebrow-line"></span> КАК ИГРАТЬ</div>
+            <h2>Собирай.<br><span>Не сталкивайся.</span></h2>
+            <p>Управляй направлением змейки и собирай розовые фрагменты. За каждый фрагмент начисляется 10 очков. Чем длиннее змейка, тем сложнее маневрировать.</p>
+
+            <div class="snake-instructions">
+                <div class="snake-instruction-row"><span>ДВИЖЕНИЕ</span><strong>Стрелки или WASD</strong></div>
+                <div class="snake-instruction-row"><span>ПАУЗА</span><strong>Пробел</strong></div>
+                <div class="snake-instruction-row"><span>ЦЕЛЬ</span><strong>Побить рекорд</strong></div>
+            </div>
+
+            <div class="snake-mobile-control">
+                <span class="snake-mobile-title">УПРАВЛЕНИЕ НА ТЕЛЕФОНЕ</span>
+                <div class="snake-dpad" aria-label="Кнопки управления змейкой">
+                    <button class="snake-dir snake-up" type="button" data-direction="up" aria-label="Вверх">↑</button>
+                    <button class="snake-dir snake-left" type="button" data-direction="left" aria-label="Влево">←</button>
+                    <button class="snake-dir snake-down" type="button" data-direction="down" aria-label="Вниз">↓</button>
+                    <button class="snake-dir snake-right" type="button" data-direction="right" aria-label="Вправо">→</button>
+                </div>
+            </div>
+
+            <div class="snake-note"><span>✳</span><p>Рекорд сохраняется в этом браузере. Попробуй набрать больше очков при следующем запуске.</p></div>
+        </aside>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const canvas = document.getElementById('snake-canvas');
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    const scoreElement = document.getElementById('snake-score');
+    const bestElement = document.getElementById('snake-best');
+    const statusElement = document.getElementById('snake-status');
+    const startButton = document.getElementById('snake-start');
+    const pauseButton = document.getElementById('snake-pause');
+    const resetButton = document.getElementById('snake-reset');
+
+    const GRID = 20;
+    const CELL = canvas.width / GRID;
+    const SPEED = 125;
+    const BEST_KEY = 'portfolio-byte-snake-best';
+
+    let snake = [];
+    let food = null;
+    let direction = { x: 1, y: 0 };
+    let nextDirection = { x: 1, y: 0 };
+    let score = 0;
+    let best = loadBest();
+    let timer = null;
+    let started = false;
+    let running = false;
+    let paused = false;
+    let ended = false;
+    let turnLocked = false;
+
+    function loadBest() {
+        try {
+            return Number(localStorage.getItem(BEST_KEY)) || 0;
+        } catch (error) {
+            return 0;
+        }
+    }
+
+    function saveBest() {
+        try {
+            localStorage.setItem(BEST_KEY, String(best));
+        } catch (error) {
+            // Игра продолжит работать, даже если браузер запрещает localStorage.
+        }
+    }
+
+    function setStatus(message) {
+        statusElement.textContent = message;
+    }
+
+    function updateInterface() {
+        scoreElement.textContent = score;
+        bestElement.textContent = best;
+        startButton.textContent = ended ? 'Играть снова →' : (started ? 'Продолжить →' : 'Начать игру →');
+        pauseButton.disabled = !started || ended;
+        pauseButton.textContent = paused ? 'Продолжить' : 'Пауза';
+    }
+
+    function stopTimer() {
+        if (timer !== null) {
+            clearInterval(timer);
+            timer = null;
+        }
+    }
+
+    function createFood() {
+        const freeCells = [];
+        for (let y = 0; y < GRID; y += 1) {
+            for (let x = 0; x < GRID; x += 1) {
+                if (!snake.some(part => part.x === x && part.y === y)) {
+                    freeCells.push({ x, y });
+                }
+            }
+        }
+        if (freeCells.length === 0) return null;
+        return freeCells[Math.floor(Math.random() * freeCells.length)];
+    }
+
+    function resetGame() {
+        stopTimer();
+        snake = [
+            { x: 8, y: 10 },
+            { x: 7, y: 10 },
+            { x: 6, y: 10 }
+        ];
+        direction = { x: 1, y: 0 };
+        nextDirection = { x: 1, y: 0 };
+        score = 0;
+        food = createFood();
+        started = false;
+        running = false;
+        paused = false;
+        ended = false;
+        turnLocked = false;
+        setStatus('Нажми «Начать игру», чтобы начать.');
+        updateInterface();
+        draw();
+    }
+
+    function startGame() {
+        if (ended) resetGame();
+        started = true;
+        running = true;
+        paused = false;
+        stopTimer();
+        timer = setInterval(tick, SPEED);
+        setStatus('Игра идёт. Собирай фрагменты и избегай столкновений.');
+        updateInterface();
+        draw();
+    }
+
+    function togglePause() {
+        if (!started || ended) return;
+        if (running) {
+            running = false;
+            paused = true;
+            stopTimer();
+            setStatus('Пауза. Нажми «Продолжить», чтобы вернуться в игру.');
+        } else {
+            startGame();
+            return;
+        }
+        updateInterface();
+        draw();
+    }
+
+    function changeDirection(name) {
+        if (!started || ended || turnLocked) return;
+        const directions = {
+            up: { x: 0, y: -1 },
+            down: { x: 0, y: 1 },
+            left: { x: -1, y: 0 },
+            right: { x: 1, y: 0 }
+        };
+        const candidate = directions[name];
+        if (!candidate) return;
+        if (candidate.x === -direction.x && candidate.y === -direction.y) return;
+        nextDirection = candidate;
+        turnLocked = true;
+    }
+
+    function finishGame(won = false) {
+        stopTimer();
+        running = false;
+        ended = true;
+        paused = false;
+        if (score > best) {
+            best = score;
+            saveBest();
+        }
+        setStatus(won ? 'Поле заполнено! Отличная игра.' : `Игра окончена. Твой счёт: ${score}. Попробуй ещё раз!`);
+        updateInterface();
+        draw();
+    }
+
+    function tick() {
+        if (!running) return;
+        direction = nextDirection;
+        turnLocked = false;
+
+        const head = {
+            x: snake[0].x + direction.x,
+            y: snake[0].y + direction.y
+        };
+        const ateFood = food && head.x === food.x && head.y === food.y;
+        const bodyToCheck = ateFood ? snake : snake.slice(0, -1);
+        const hitWall = head.x < 0 || head.x >= GRID || head.y < 0 || head.y >= GRID;
+        const hitSnake = bodyToCheck.some(part => part.x === head.x && part.y === head.y);
+
+        if (hitWall || hitSnake) {
+            finishGame();
+            return;
+        }
+
+        snake.unshift(head);
+        if (ateFood) {
+            score += 10;
+            if (score > best) {
+                best = score;
+                saveBest();
+            }
+            food = createFood();
+            if (!food) {
+                finishGame(true);
+                return;
+            }
+        } else {
+            snake.pop();
+        }
+
+        updateInterface();
+        draw();
+    }
+
+    function roundedRect(x, y, width, height, radius, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + width, y, x + width, y + height, radius);
+        ctx.arcTo(x + width, y + height, x, y + height, radius);
+        ctx.arcTo(x, y + height, x, y, radius);
+        ctx.arcTo(x, y, x + width, y, radius);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    function draw() {
+        ctx.fillStyle = '#101a2b';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = 'rgba(255,255,255,.055)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= GRID; i += 1) {
+            const position = i * CELL;
+            ctx.beginPath();
+            ctx.moveTo(position, 0);
+            ctx.lineTo(position, canvas.height);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, position);
+            ctx.lineTo(canvas.width, position);
+            ctx.stroke();
+        }
+
+        if (food) {
+            const centerX = food.x * CELL + CELL / 2;
+            const centerY = food.y * CELL + CELL / 2;
+            ctx.fillStyle = '#ff8068';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, CELL * .31, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,.7)';
+            ctx.beginPath();
+            ctx.arc(centerX - 3, centerY - 4, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        snake.forEach((part, index) => {
+            const inset = index === 0 ? 2 : 3;
+            const color = index === 0 ? '#e1ff9b' : '#c9ef72';
+            roundedRect(
+                part.x * CELL + inset,
+                part.y * CELL + inset,
+                CELL - inset * 2,
+                CELL - inset * 2,
+                7,
+                color
+            );
+        });
+
+        if (snake.length > 0) {
+            const head = snake[0];
+            const eyeOffset = 8;
+            const eyePositions = direction.x !== 0
+                ? [
+                    { x: head.x * CELL + CELL / 2 + direction.x * 5, y: head.y * CELL + CELL / 2 - eyeOffset },
+                    { x: head.x * CELL + CELL / 2 + direction.x * 5, y: head.y * CELL + CELL / 2 + eyeOffset }
+                ]
+                : [
+                    { x: head.x * CELL + CELL / 2 - eyeOffset, y: head.y * CELL + CELL / 2 + direction.y * 5 },
+                    { x: head.x * CELL + CELL / 2 + eyeOffset, y: head.y * CELL + CELL / 2 + direction.y * 5 }
+                ];
+            ctx.fillStyle = '#172235';
+            eyePositions.forEach(eye => {
+                ctx.beginPath();
+                ctx.arc(eye.x, eye.y, 2.2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        if (!started || paused || ended) {
+            ctx.fillStyle = 'rgba(7, 13, 24, .68)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#c9ef72';
+            ctx.font = '700 42px Manrope, Arial, sans-serif';
+            const title = ended ? 'GAME OVER' : (paused ? 'PAUSE' : 'BYTE SNAKE');
+            ctx.fillText(title, canvas.width / 2, canvas.height / 2 - 8);
+            ctx.fillStyle = '#d3dbe5';
+            ctx.font = '16px Manrope, Arial, sans-serif';
+            const subtitle = ended ? 'Нажми «Играть снова»' : (paused ? 'Нажми «Продолжить»' : 'Нажми «Начать игру»');
+            ctx.fillText(subtitle, canvas.width / 2, canvas.height / 2 + 30);
+        }
+    }
+
+    document.addEventListener('keydown', event => {
+        const keys = {
+            ArrowUp: 'up', w: 'up', W: 'up',
+            ArrowDown: 'down', s: 'down', S: 'down',
+            ArrowLeft: 'left', a: 'left', A: 'left',
+            ArrowRight: 'right', d: 'right', D: 'right'
+        };
+        if (keys[event.key]) {
+            event.preventDefault();
+            changeDirection(keys[event.key]);
+        }
+        const focusedElement = document.activeElement;
+        const isInteractive = focusedElement && ['BUTTON', 'A', 'INPUT', 'TEXTAREA'].includes(focusedElement.tagName);
+        if (event.code === 'Space' && started && !ended && !isInteractive) {
+            event.preventDefault();
+            togglePause();
+        }
+    });
+
+    document.querySelectorAll('.snake-dir').forEach(button => {
+        button.addEventListener('click', () => changeDirection(button.dataset.direction));
+    });
+
+    startButton.addEventListener('click', startGame);
+    pauseButton.addEventListener('click', togglePause);
+    resetButton.addEventListener('click', resetGame);
+
+    bestElement.textContent = best;
+    resetGame();
+})();
+</script>
+{% endblock %}

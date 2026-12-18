@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Увлечения — {{ profile.name }}{% endblock %}
+{% block content %}
+<section class="page-hero hobbies-hero">
+    <div class="eyebrow"><span class="eyebrow-line"></span> МОИ ИНТЕРЕСЫ</div>
+    <h1>Мир не ограничен<br><span>одной темой.</span></h1>
+    <p>Каждое увлечение — отдельная история. Выбери интересующее направление, чтобы узнать больше.</p>
+    <div class="page-counter"><strong>{{ hobbies|length }}</strong><span>НАПРАВЛЕНИЙ<br>ДЛЯ ИССЛЕДОВАНИЯ</span></div>
+</section>
+<section class="section-block all-hobbies-block">
+    <div class="hobby-grid full-hobby-grid">
+        {% for hobby in hobbies %}
+            <a class="hobby-card" href="{{ url_for('hobby_detail', slug=hobby.slug) }}">
+                <div class="hobby-card-visual visual-{{ ((loop.index - 1) % 7) + 1 }}">
+                    {% if hobby.cover_image %}<img src="{{ url_for('static', filename='uploads/' ~ hobby.cover_image) }}" alt="" loading="lazy">{% else %}<span class="visual-index">0{{ loop.index }}</span><span class="visual-glyph">{{ ['⌘','{ }','✳','◈','⌁','✺','?'][loop.index0 % 7] }}</span>{% endif %}
+                    <span class="card-arrow">↗</span>
+                </div>
+                <div class="hobby-card-info"><div><h3>{{ hobby.title }}</h3><p>{{ hobby.description }}</p></div><span class="card-number">{{ '%02d'|format(loop.index) }}</span></div>
+            </a>
+        {% else %}
+            <div class="empty-state"><h3>Разделы скоро появятся</h3><p>Добавь первое увлечение через панель администратора.</p></div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

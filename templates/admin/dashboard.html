@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Админка — {{ profile.name }}{% endblock %}
+{% block content %}
+<section class="admin-page">
+    <div class="admin-topline"><div><div class="section-kicker">УПРАВЛЕНИЕ САЙТОМ</div><h1>Панель <span>администратора.</span></h1><p>Привет, {{ profile.name }}. Здесь можно обновлять содержимое сайта.</p></div><form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-outline" type="submit">Выйти <span>↗</span></button></form></div>
+    <div class="admin-stats"><div class="admin-stat"><span>ОПУБЛИКОВАНО</span><strong>{{ published_count }}</strong><small>страниц увлечений</small></div><div class="admin-stat"><span>ВСЕГО РАЗДЕЛОВ</span><strong>{{ hobbies|length }}</strong><small>включая черновики</small></div><div class="admin-stat"><span>ФОТОГРАФИИ</span><strong>{{ gallery_count }}</strong><small>в галереях</small></div></div>
+    <div class="admin-section-title"><div><div class="section-kicker">СОДЕРЖИМОЕ</div><h2>Что будем менять?</h2></div></div>
+    <div class="admin-action-grid">
+        <a class="admin-action-card" href="{{ url_for('admin_profile') }}"><span class="admin-action-icon">◉</span><span class="admin-action-text"><strong>Профиль</strong><small>Имя, описание, контакты и фото</small></span><span class="admin-action-arrow">↗</span></a>
+        <a class="admin-action-card" href="{{ url_for('admin_hobby_new') }}"><span class="admin-action-icon">＋</span><span class="admin-action-text"><strong>Новая страница</strong><small>Добавить ещё одно увлечение</small></span><span class="admin-action-arrow">↗</span></a>
+    </div>
+    <div class="admin-section-title hobby-admin-title"><div><div class="section-kicker">СТРАНИЦЫ САЙТА</div><h2>Мои увлечения</h2></div><a class="button button-small button-primary" href="{{ url_for('admin_hobby_new') }}">Добавить <span>＋</span></a></div>
+    <div class="admin-hobby-list">
+        {% for hobby in hobbies %}
+            <div class="admin-hobby-row">
+                <div class="admin-hobby-thumb">{% if hobby.cover_image %}<img src="{{ url_for('static', filename='uploads/' ~ hobby.cover_image) }}" alt="">{% else %}<span>{{ '%02d'|format(loop.index) }}</span>{% endif %}</div>
+                <div class="admin-hobby-name"><strong>{{ hobby.title }}</strong><small>/hobby/{{ hobby.slug }}</small></div>
+                <span class="publish-state {% if hobby.is_published %}is-published{% else %}is-draft{% endif %}">{{ 'Опубликовано' if hobby.is_published else 'Черновик' }}</span>
+                <a class="admin-edit-link" href="{{ url_for('admin_hobby_edit', hobby_id=hobby.id) }}">Изменить <span>↗</span></a>
+            </div>
+        {% else %}
+            <div class="empty-state"><p>Пока нет страниц. Создай первую.</p></div>
+        {% endfor %}
+    </div>
+    <div class="admin-hint"><span>i</span><p>Изменения сохраняются в локальной базе данных. Перед переносом сайта на другой компьютер скопируй папки <strong>instance</strong> и <strong>static/uploads</strong>.</p></div>
+</section>
+{% endblock %}

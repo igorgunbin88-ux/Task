@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Вход в админку — {{ profile.name }}{% endblock %}
+{% block content %}
+<section class="admin-login-wrap">
+    <div class="admin-login-card">
+        <div class="admin-icon">⌘</div>
+        <div class="section-kicker">ПАНЕЛЬ УПРАВЛЕНИЯ</div>
+        <h1>Вход <span>администратора.</span></h1>
+        <p>Управляй информацией профиля, страницами увлечений и фотографиями.</p>
+        <form method="post" class="form-stack">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>Пароль администратора<input type="password" name="password" placeholder="Введи пароль" required autofocus></label>
+            <button class="button button-primary form-submit" type="submit">Войти в админку <span>↗</span></button>
+        </form>
+        <a class="admin-back" href="{{ url_for('home') }}">← Вернуться на сайт</a>
+    </div>
+</section>
+{% endblock %}

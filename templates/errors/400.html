@@ -1,0 +1,3 @@
+{% extends 'base.html' %}
+{% block title %}Ошибка запроса{% endblock %}
+{% block content %}<section class="error-page"><span>400</span><h1>Запрос <em>устарел.</em></h1><p>{{ error.description if error else 'Обнови страницу и попробуй ещё раз.' }}</p><a class="button button-primary" href="{{ url_for('home') }}">На главную <span>↗</span></a></section>{% endblock %}

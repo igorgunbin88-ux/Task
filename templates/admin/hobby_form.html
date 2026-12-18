@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Новое увлечение' if not hobby else 'Редактирование: ' ~ hobby.title }} — админка{% endblock %}
+{% block content %}
+<section class="admin-page narrow-admin-page">
+    <a class="back-link" href="{{ url_for('admin_dashboard') }}">← Панель управления</a>
+    <div class="admin-form-heading"><div class="section-kicker">СТРАНИЦА УВЛЕЧЕНИЯ</div><h1>{{ 'Новое ' if not hobby else 'Редактировать ' }}<span>увлечение.</span></h1><p>Каждое увлечение получает собственную страницу на сайте.</p></div>
+    <form method="post" enctype="multipart/form-data" class="admin-form-card">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-section-title"><span>01</span><strong>Содержание страницы</strong></div>
+        <label>Название<input type="text" name="title" value="{{ hobby.title if hobby else '' }}" required maxlength="100" placeholder="Например, Фотография"></label>
+        <label>Подзаголовок<input type="text" name="subtitle" value="{{ hobby.subtitle if hobby else '' }}" maxlength="160" placeholder="Короткая фраза под названием"></label>
+        <label>Краткое описание<textarea name="description" rows="3" maxlength="500" placeholder="Описание для карточки увлечения">{{ hobby.description if hobby else '' }}</textarea></label>
+        <label>Основной текст<textarea name="body" rows="10" placeholder="Расскажи, почему тебе интересно это направление...">{{ hobby.body if hobby else '' }}</textarea><small>Пустая строка создаёт новый абзац.</small></label>
+        <div class="form-section-title form-section-spaced"><span>02</span><strong>Обложка</strong></div>
+        {% if hobby and hobby.cover_image %}<div class="current-cover"><img src="{{ url_for('static', filename='uploads/' ~ hobby.cover_image) }}" alt="Текущая обложка"><span>Текущая обложка. Новая заменит её.</span></div>{% endif %}
+        <label class="upload-field">Загрузить обложку<input type="file" name="cover_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><small>JPG, PNG или WebP. До 8 МБ на изображение.</small></label>
+        <div class="form-section-title form-section-spaced"><span>03</span><strong>Отображение</strong></div>
+        <label>Порядок в списке<input type="number" name="sort_order" value="{{ hobby.sort_order if hobby else 0 }}" min="0" max="999"></label>
+        <label class="checkbox-label"><input type="checkbox" name="is_published" {% if not hobby or hobby.is_published %}checked{% endif %}><span>Опубликовать страницу на сайте</span></label>
+        <div class="form-actions"><a class="button button-outline" href="{{ url_for('admin_dashboard') }}">Отмена</a><button class="button button-primary" type="submit">{{ 'Создать страницу' if not hobby else 'Сохранить изменения' }} <span>↗</span></button></div>
+    </form>
+
+    {% if hobby %}
+    <div class="admin-form-card gallery-admin-card">
+        <div class="form-section-title"><span>04</span><strong>Фотографии в галерее</strong></div>
+        <p class="admin-form-note">Загрузи несколько фотографий — они появятся внизу этой страницы.</p>
+        <form method="post" action="{{ url_for('admin_gallery_upload', hobby_id=hobby.id) }}" enctype="multipart/form-data" class="gallery-upload-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="upload-field">Выбрать фотографии<input type="file" name="images" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple required><small>До 8 фотографий за раз, каждая до 8 МБ.</small></label>
+            <button class="button button-dark" type="submit">Загрузить фотографии <span>↑</span></button>
+        </form>
+        {% if gallery %}
+        <div class="admin-gallery-grid">
+            {% for image in gallery %}<div class="admin-gallery-item"><img src="{{ url_for('static', filename='uploads/' ~ image.filename) }}" alt=""><form method="post" action="{{ url_for('admin_gallery_delete', image_id=image.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" aria-label="Удалить фотографию">×</button></form></div>{% endfor %}
+        </div>
+        {% else %}<p class="empty-gallery">В галерее пока нет фотографий.</p>{% endif %}
+    </div>
+    <div class="danger-zone"><div><strong>Удалить страницу</strong><p>Страница и все её фотографии будут удалены без возможности восстановления.</p></div><form method="post" action="{{ url_for('admin_hobby_delete', hobby_id=hobby.id) }}" onsubmit="return confirm('Точно удалить эту страницу и все фотографии?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger" type="submit">Удалить страницу</button></form></div>
+    {% endif %}
+</section>
+{% endblock %}

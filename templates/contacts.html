@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Контакты — {{ profile.name }}{% endblock %}
+{% block content %}
+<section class="contact-page">
+    <div class="eyebrow"><span class="eyebrow-line"></span> БУДЕМ НА СВЯЗИ</div>
+    <h1>Открыт к новым<br><span>знакомствам.</span></h1>
+    <p class="contact-lead">Если хочешь обсудить проект, поделиться идеей или просто пообщаться — используй удобный способ связи.</p>
+    <div class="contact-details">
+        {% if profile.email %}<a class="contact-row" href="mailto:{{ profile.email }}"><span class="contact-type">EMAIL</span><strong>{{ profile.email }}</strong><span class="contact-arrow">↗</span></a>{% endif %}
+        {% if profile.telegram %}<a class="contact-row" href="https://t.me/{{ profile.telegram|replace('@', '')|replace('https://t.me/', '') }}" target="_blank" rel="noopener"><span class="contact-type">TELEGRAM</span><strong>{{ profile.telegram }}</strong><span class="contact-arrow">↗</span></a>{% endif %}
+        {% if profile.city %}<div class="contact-row"><span class="contact-type">ГОРОД</span><strong>{{ profile.city }}</strong><span class="contact-arrow">⌖</span></div>{% endif %}
+        {% if not profile.email and not profile.telegram and not profile.city %}<div class="contact-empty"><span class="contact-empty-icon">✳</span><strong>Контакты пока не добавлены</strong><p>Их можно указать в панели администратора — раздел «Профиль».</p></div>{% endif %}
+    </div>
+    <div class="contact-footnote"><span class="status-pulse"></span> {{ profile.name }} · {{ profile.role }}</div>
+</section>
+{% endblock %}

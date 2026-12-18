@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}{{ hobby.title }} — {{ profile.name }}{% endblock %}
+{% block content %}
+<section class="hobby-detail-hero">
+    <a class="back-link" href="{{ url_for('hobbies_page') }}">← Все увлечения</a>
+    <div class="detail-hero-grid">
+        <div class="detail-heading">
+            <div class="eyebrow"><span class="eyebrow-line"></span> МОЁ УВЛЕЧЕНИЕ</div>
+            <h1>{{ hobby.title }}<span class="accent-period">.</span></h1>
+            <p>{{ hobby.subtitle }}</p>
+            <span class="detail-index">РАЗДЕЛ / {{ '%02d'|format(hobby.sort_order) }}</span>
+        </div>
+        <div class="detail-cover {% if not hobby.cover_image %}detail-cover-placeholder{% endif %}">
+            {% if hobby.cover_image %}<img src="{{ url_for('static', filename='uploads/' ~ hobby.cover_image) }}" alt="{{ hobby.title }}">{% else %}<span class="detail-cover-symbol">✳</span><span class="detail-cover-label">A PART OF MY WORLD</span>{% endif %}
+        </div>
+    </div>
+</section>
+<section class="detail-content section-block">
+    <div class="detail-side-note"><span class="section-kicker">ПОЧЕМУ ЭТО МНЕ ИНТЕРЕСНО</span><span class="detail-side-line"></span><span class="detail-side-number">01 — 07</span></div>
+    <div class="detail-main-text"><p class="detail-lead">{{ hobby.description }}</p><div class="long-text">{{ hobby.body }}</div></div>
+</section>
+{% if gallery %}
+<section class="section-block gallery-section">
+    <div class="section-heading"><div><div class="section-kicker">ВИЗУАЛЬНЫЕ ЗАМЕТКИ</div><h2>Галерея<span class="accent-period">.</span></h2></div><span class="gallery-count">{{ '%02d'|format(gallery|length) }} ФОТО</span></div>
+    <div class="photo-grid">
+        {% for image in gallery %}<a class="gallery-image" href="{{ url_for('static', filename='uploads/' ~ image.filename) }}" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='uploads/' ~ image.filename) }}" alt="Фотография из раздела {{ hobby.title }}" loading="lazy"><span>↗</span></a>{% endfor %}
+    </div>
+</section>
+{% endif %}
+<section class="next-interest"><div><span class="section-kicker">ПРОДОЛЖИТЬ ИССЛЕДОВАНИЕ</span><h2>Есть и другие<br>интересные темы.</h2></div><a class="button button-dark" href="{{ url_for('hobbies_page') }}">Все увлечения <span>↗</span></a></section>
+{% endblock %}
