@@ -13,7 +13,7 @@ portfolio.save_image = save_d1_image
 portfolio.remove_image = remove_d1_image
 portfolio.app.view_functions["static"] = serve_static
 
-_ADMIN_HASH_ITERATIONS = 600_000
+_ADMIN_HASH_ITERATIONS = 100_000
 
 
 async def _derive_admin_hash(password, secret_key):
