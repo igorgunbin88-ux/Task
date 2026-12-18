@@ -12,21 +12,21 @@ portfolio.save_image = save_d1_image
 portfolio.remove_image = remove_d1_image
 portfolio.app.view_functions["static"] = serve_static
 
-_encoder = TextEncoder.new()
 _ADMIN_HASH_ITERATIONS = 600_000
 
 
 async def _derive_admin_hash(password, secret_key):
+    encoder = TextEncoder.new()
     key = await crypto.subtle.importKey(
         "raw",
-        _encoder.encode(str(password)),
+        encoder.encode(str(password)),
         "PBKDF2",
         False,
         ["deriveBits"],
     )
     algorithm = to_js({
         "name": "PBKDF2",
-        "salt": _encoder.encode("portfolio-admin-v1:" + str(secret_key)),
+        "salt": encoder.encode("portfolio-admin-v1:" + str(secret_key)),
         "iterations": _ADMIN_HASH_ITERATIONS,
         "hash": "SHA-256",
     }, dict_converter=Object.fromEntries)
