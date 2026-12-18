@@ -23,7 +23,7 @@ async def _derive_admin_hash(password, secret_key):
         encoder.encode(str(password)),
         "PBKDF2",
         False,
-        ["deriveBits"],
+        to_js(["deriveBits"]),
     )
     algorithm = to_js({
         "name": "PBKDF2",
