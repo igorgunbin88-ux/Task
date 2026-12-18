@@ -1,6 +1,7 @@
 from workers import WorkerEntrypoint, wsgi
 from js import Headers, Object, Request, TextEncoder, Uint8Array, URL, crypto
 from pyodide.ffi import to_js
+import traceback
 
 import app as portfolio
 from cloudflare_adapter import remove_d1_image, save_d1_image, serve_static
@@ -66,12 +67,20 @@ class Default(WorkerEntrypoint):
 
         url = URL.new(request.url)
         if request.method == "POST" and url.pathname == "/admin/login":
-            form = await request.clone().formData()
-            supplied_password = form.get("password") or ""
-            if await _verify_admin_password(
-                str(supplied_password), str(admin_password), str(secret_key)
-            ):
-                headers.set("X-Worker-Admin-Verified", "1")
+            try:
+                form = await request.clone().formData()
+                supplied_password = form.get("password") or ""
+                if await _verify_admin_password(
+                    str(supplied_password), str(admin_password), str(secret_key)
+                ):
+                    headers.set("X-Worker-Admin-Verified", "1")
+            except Exception as error:
+                traceback.print_exc()
+                from workers import Response
+                return Response(
+                    f"Admin login verification failed: {type(error).__name__}",
+                    status=500,
+                )
 
         request_options = {
             "method": request.method,
@@ -80,8 +89,16 @@ class Default(WorkerEntrypoint):
         if request.method not in ("GET", "HEAD"):
             request_options["body"] = await request.clone().arrayBuffer()
 
-        request = Request.new(
-            request.url,
-            to_js(request_options, dict_converter=Object.fromEntries),
-        )
-        return await wsgi.fetch(portfolio.app, request, self.env)
+        try:
+            request = Request.new(
+                request.url,
+                to_js(request_options, dict_converter=Object.fromEntries),
+            )
+            return await wsgi.fetch(portfolio.app, request, self.env)
+        except Exception as error:
+            traceback.print_exc()
+            from workers import Response
+            return Response(
+                f"Worker request handling failed: {type(error).__name__}",
+                status=500,
+            )
