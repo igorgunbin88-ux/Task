@@ -1,6 +1,6 @@
 from workers import WorkerEntrypoint, wsgi
 from js import Headers, Object, Request, TextEncoder, Uint8Array, URL, crypto
-from pyodide.ffi import to_js as _to_js
+from pyodide.ffi import to_js
 
 import app as portfolio
 from cloudflare_adapter import remove_d1_image, save_d1_image, serve_static
@@ -16,10 +16,6 @@ _encoder = TextEncoder.new()
 _ADMIN_HASH_ITERATIONS = 600_000
 
 
-def _to_js(value):
-    return _to_js(value, dict_converter=Object.fromEntries)
-
-
 async def _derive_admin_hash(password, secret_key):
     key = await crypto.subtle.importKey(
         "raw",
@@ -28,12 +24,12 @@ async def _derive_admin_hash(password, secret_key):
         False,
         ["deriveBits"],
     )
-    algorithm = _to_js({
+    algorithm = to_js({
         "name": "PBKDF2",
         "salt": _encoder.encode("portfolio-admin-v1:" + str(secret_key)),
         "iterations": _ADMIN_HASH_ITERATIONS,
         "hash": "SHA-256",
-    })
+    }, dict_converter=Object.fromEntries)
     result = await crypto.subtle.deriveBits(algorithm, key, 256)
     return bytes(Uint8Array.new(result).to_py())
 
@@ -73,5 +69,8 @@ class Default(WorkerEntrypoint):
             ):
                 headers.set("X-Worker-Admin-Verified", "1")
 
-        request = Request.new(request, _to_js({"headers": headers}))
+        request = Request.new(
+            request,
+            to_js({"headers": headers}, dict_converter=Object.fromEntries),
+        )
         return await wsgi.fetch(portfolio.app, request, self.env)
