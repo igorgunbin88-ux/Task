@@ -26,6 +26,8 @@ class Default(WorkerEntrypoint):
 
         portfolio.app.config["SECRET_KEY"] = str(secret_key)
         portfolio.app.config["SESSION_COOKIE_SECURE"] = True
-        portfolio.ADMIN_PASSWORD_HASH = generate_password_hash(str(admin_password))
+        portfolio.ADMIN_PASSWORD_HASH = generate_password_hash(
+            str(admin_password), method="pbkdf2:sha256"
+        )
 
         return await wsgi.fetch(portfolio.app, request, self.env)
