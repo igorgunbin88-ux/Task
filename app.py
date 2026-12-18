@@ -18,7 +18,6 @@ from flask import (
     session,
     url_for,
 )
-from PIL import Image, UnidentifiedImageError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -30,33 +29,28 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.getenv("SECRET_KEY")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
 
-if not SECRET_KEY or not ADMIN_PASSWORD:
-    raise RuntimeError(
-        "Не найдены настройки безопасности. Сначала запустите setup.bat "
-        "или выполните: python setup.py"
-    )
-
 app = Flask(__name__)
 app.config.update(
-    SECRET_KEY=SECRET_KEY,
+    SECRET_KEY=SECRET_KEY or "worker-secret-is-set-before-each-request",
     MAX_CONTENT_LENGTH=70 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=60 * 60 * 8,
 )
-ADMIN_PASSWORD_HASH = generate_password_hash(ADMIN_PASSWORD)
+ADMIN_PASSWORD_HASH = generate_password_hash(ADMIN_PASSWORD) if ADMIN_PASSWORD else ""
 ALLOWED_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
-Image.MAX_IMAGE_PIXELS = 20_000_000
-
-INSTANCE_DIR.mkdir(exist_ok=True)
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
-        g.db.execute("PRAGMA foreign_keys = ON")
+        worker_env = request.environ.get("workers.env")
+        if worker_env is not None:
+            from cloudflare_adapter import D1Connection
+            g.db = D1Connection(worker_env.DB)
+        else:
+            g.db = sqlite3.connect(DB_PATH)
+            g.db.row_factory = sqlite3.Row
+            g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
 
 
@@ -67,10 +61,13 @@ def close_db(_error=None):
         db.close()
 
 
-def init_db():
-    db = sqlite3.connect(DB_PATH)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys = ON")
+def init_db(db=None):
+    owns_connection = db is None
+    if owns_connection:
+        INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
+        db = sqlite3.connect(DB_PATH)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
     db.executescript(
         """
         CREATE TABLE IF NOT EXISTS profile (
@@ -193,7 +190,8 @@ def init_db():
         )
 
     db.commit()
-    db.close()
+    if owns_connection:
+        db.close()
 
 
 def slugify(value):
@@ -220,6 +218,9 @@ def slugify(value):
 
 
 def save_image(file_storage):
+    from PIL import Image, UnidentifiedImageError
+
+    Image.MAX_IMAGE_PIXELS = 20_000_000
     if not file_storage or not file_storage.filename:
         return None
     original_name = file_storage.filename.rsplit(".", 1)
@@ -232,6 +233,7 @@ def save_image(file_storage):
         raise ValueError("Размер одного изображения не должен превышать 8 МБ.")
 
     filename = f"{secrets.token_hex(12)}.webp"
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     destination = UPLOAD_DIR / filename
     try:
         image = Image.open(file_storage.stream)
@@ -262,6 +264,13 @@ def admin_required(view):
             return redirect(url_for("admin_login", next=request.path))
         return view(*args, **kwargs)
     return wrapped
+
+
+@app.before_request
+def initialize_cloudflare_database():
+    if request.environ.get("workers.env") is not None and not app.config.get("D1_INITIALIZED"):
+        init_db(get_db())
+        app.config["D1_INITIALIZED"] = True
 
 
 @app.before_request
@@ -599,7 +608,11 @@ def bad_request(error):
     return render_template("errors/400.html", profile=get_profile(), error=error), 400
 
 
-init_db()
-
 if __name__ == "__main__":
+    if not SECRET_KEY or not ADMIN_PASSWORD:
+        raise RuntimeError(
+            "Не найдены настройки безопасности. Сначала запустите setup.bat "
+            "или выполните: python setup.py"
+        )
+    init_db()
     app.run(host="127.0.0.1", port=5000, debug=False)
