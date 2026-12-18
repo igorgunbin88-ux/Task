@@ -1,19 +1,21 @@
-from workers import WorkerEntrypoint, wsgi
-from js import Headers, Object, Request, TextEncoder, Uint8Array, URL, crypto
+from urllib.parse import urlsplit
+
+from js import Object, TextEncoder, Uint8Array, crypto
 from pyodide.ffi import to_js
-import traceback
+from workers import Response, WorkerEntrypoint, wsgi
 
 import app as portfolio
 from cloudflare_adapter import remove_d1_image, save_d1_image, serve_static
 
 
-# Uploaded photos are stored in the existing D1 database.
-# CSS and other static files are served through Workers Static Assets.
+# Cloudflare storage adapters. Local Flask development keeps its SQLite/filesystem
+# implementations; only the Worker runtime replaces them.
 portfolio.save_image = save_d1_image
 portfolio.remove_image = remove_d1_image
 portfolio.app.view_functions["static"] = serve_static
 
 _ADMIN_HASH_ITERATIONS = 100_000
+_ADMIN_VERIFIED_HEADER = "x-worker-admin-verified"
 
 
 async def _derive_admin_hash(password, secret_key):
@@ -25,20 +27,24 @@ async def _derive_admin_hash(password, secret_key):
         False,
         to_js(["deriveBits"]),
     )
-    algorithm = to_js({
-        "name": "PBKDF2",
-        "salt": encoder.encode("portfolio-admin-v1:" + str(secret_key)),
-        "iterations": _ADMIN_HASH_ITERATIONS,
-        "hash": "SHA-256",
-    }, dict_converter=Object.fromEntries)
+    algorithm = to_js(
+        {
+            "name": "PBKDF2",
+            "salt": encoder.encode("portfolio-admin-v1:" + str(secret_key)),
+            "iterations": _ADMIN_HASH_ITERATIONS,
+            "hash": "SHA-256",
+        },
+        dict_converter=Object.fromEntries,
+    )
     result = await crypto.subtle.deriveBits(algorithm, key, 256)
     return bytes(Uint8Array.new(result).to_py())
 
 
 async def _verify_admin_password(password, admin_password, secret_key):
+    import secrets
+
     expected = await _derive_admin_hash(admin_password, secret_key)
     supplied = await _derive_admin_hash(password, secret_key)
-    import secrets
     return secrets.compare_digest(expected, supplied)
 
 
@@ -48,7 +54,6 @@ class Default(WorkerEntrypoint):
         admin_password = getattr(self.env, "ADMIN_PASSWORD", None)
 
         if not secret_key or not admin_password:
-            from workers import Response
             return Response(
                 "Missing Worker secrets: set SECRET_KEY and ADMIN_PASSWORD in Cloudflare.",
                 status=500,
@@ -57,48 +62,26 @@ class Default(WorkerEntrypoint):
         portfolio.app.config["SECRET_KEY"] = str(secret_key)
         portfolio.app.config["SESSION_COOKIE_SECURE"] = True
 
-        # Never trust a client-supplied verification header.
-        incoming_headers = {
-            name: value
-            for name, value in dict(request.headers).items()
-            if name.lower() != "x-worker-admin-verified"
-        }
-        headers = Headers.new(incoming_headers.items())
+        # Clone the native Fetch Request. The clone retains its streaming body
+        # and original Fetch metadata; no manual body buffering or reconstruction
+        # is required. Never trust a client-supplied internal verification header.
+        forwarded_request = request.js_object.clone()
+        forwarded_request.headers.delete(_ADMIN_VERIFIED_HEADER)
 
-        url = URL.new(request.url)
-        if request.method == "POST" and url.pathname == "/admin/login":
+        parsed_url = urlsplit(request.url)
+        if str(request.method) == "POST" and parsed_url.path == "/admin/login":
             try:
                 form = await request.clone().form_data()
                 supplied_password = form.get("password") or ""
                 if await _verify_admin_password(
                     str(supplied_password), str(admin_password), str(secret_key)
                 ):
-                    headers.set("X-Worker-Admin-Verified", "1")
-            except Exception as error:
+                    forwarded_request.headers.set(_ADMIN_VERIFIED_HEADER, "1")
+            except Exception:
+                import traceback
+
                 traceback.print_exc()
-                from workers import Response
-                return Response(
-                    f"Admin login verification failed: {type(error).__name__}",
-                    status=500,
-                )
+                return Response("Admin login verification failed.", status=500)
 
-        request_options = {
-            "method": request.method,
-            "headers": headers,
-        }
-        if request.method not in ("GET", "HEAD"):
-            request_options["body"] = await request.clone().buffer()
-
-        try:
-            request = Request.new(
-                request.url,
-                to_js(request_options, dict_converter=Object.fromEntries),
-            )
-            return await wsgi.fetch(portfolio.app, request, self.env)
-        except Exception as error:
-            traceback.print_exc()
-            from workers import Response
-            return Response(
-                f"Worker request handling failed: {type(error).__name__}",
-                status=500,
-            )
+        # Cloudflare's WSGI bridge consumes the cloned Request stream lazily.
+        return await wsgi.fetch(portfolio.app, forwarded_request, self.env)
