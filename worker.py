@@ -1,6 +1,6 @@
 from urllib.parse import urlsplit
 
-from js import Object, TextEncoder, Uint8Array, crypto
+from js import Headers, Object, Request, TextEncoder, Uint8Array, crypto
 from pyodide.ffi import to_js
 from workers import Response, WorkerEntrypoint, wsgi
 
@@ -62,11 +62,11 @@ class Default(WorkerEntrypoint):
         portfolio.app.config["SECRET_KEY"] = str(secret_key)
         portfolio.app.config["SESSION_COOKIE_SECURE"] = True
 
-        # Clone the native Fetch Request. The clone retains its streaming body
-        # and original Fetch metadata; no manual body buffering or reconstruction
-        # is required. Never trust a client-supplied internal verification header.
-        forwarded_request = request.js_object.clone()
-        forwarded_request.headers.delete(_ADMIN_VERIFIED_HEADER)
+        # Fetch Request headers are immutable. Copy them into a mutable Headers
+        # object, remove any client-supplied verification value, and create a
+        # new Request from the original clone so its body remains streamable.
+        headers = Headers.new(request.js_object.headers)
+        headers.delete(_ADMIN_VERIFIED_HEADER)
 
         parsed_url = urlsplit(request.url)
         if str(request.method) == "POST" and parsed_url.path == "/admin/login":
@@ -76,12 +76,16 @@ class Default(WorkerEntrypoint):
                 if await _verify_admin_password(
                     str(supplied_password), str(admin_password), str(secret_key)
                 ):
-                    forwarded_request.headers.set(_ADMIN_VERIFIED_HEADER, "1")
+                    headers.set(_ADMIN_VERIFIED_HEADER, "1")
             except Exception:
                 import traceback
 
                 traceback.print_exc()
                 return Response("Admin login verification failed.", status=500)
 
-        # Cloudflare's WSGI bridge consumes the cloned Request stream lazily.
+        request_options = to_js(
+            {"headers": headers},
+            dict_converter=Object.fromEntries,
+        )
+        forwarded_request = Request.new(request.js_object.clone(), request_options)
         return await wsgi.fetch(portfolio.app, forwarded_request, self.env)
