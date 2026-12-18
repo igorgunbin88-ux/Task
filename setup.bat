@@ -28,7 +28,7 @@ if errorlevel 1 goto venv_failed
 :install_packages
 ".venv\Scripts\python.exe" --version
 if errorlevel 1 goto venv_failed
-".venv\Scripts\python.exe" setup.py
+".venv\Scripts\python.exe" create_env.py
 if errorlevel 1 goto settings_failed
 ".venv\Scripts\python.exe" -m pip install --upgrade pip
 if errorlevel 1 goto install_failed
