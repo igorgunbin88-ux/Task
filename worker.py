@@ -87,7 +87,7 @@ class Default(WorkerEntrypoint):
             "headers": headers,
         }
         if request.method not in ("GET", "HEAD"):
-            request_options["body"] = await request.clone().arrayBuffer()
+            request_options["body"] = await request.clone().array_buffer()
 
         try:
             request = Request.new(
