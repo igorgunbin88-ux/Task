@@ -73,8 +73,15 @@ class Default(WorkerEntrypoint):
             ):
                 headers.set("X-Worker-Admin-Verified", "1")
 
+        request_options = {
+            "method": request.method,
+            "headers": headers,
+        }
+        if request.method not in ("GET", "HEAD"):
+            request_options["body"] = await request.clone().arrayBuffer()
+
         request = Request.new(
-            request,
-            to_js({"headers": headers}, dict_converter=Object.fromEntries),
+            request.url,
+            to_js(request_options, dict_converter=Object.fromEntries),
         )
         return await wsgi.fetch(portfolio.app, request, self.env)
