@@ -22,7 +22,7 @@
         <label>Telegram<input type="text" name="telegram" value="{{ profile.telegram }}" maxlength="100" placeholder="@username"></label>
         <div class="form-section-title form-section-spaced"><span>03</span><strong>Фотография профиля</strong></div>
         {% if profile.avatar %}<div class="current-avatar"><img src="{{ url_for('static', filename='uploads/' ~ profile.avatar) }}" alt="Текущая фотография"><span>Текущая фотография. Новая заменит её.</span></div>{% endif %}
-        <label class="upload-field">Загрузить фотографию<input type="file" name="avatar" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><small>JPG, PNG или WebP. Изображение автоматически оптимизируется.</small></label>
+        <label class="upload-field">Загрузить фотографию<input type="file" name="avatar" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><small>JPG, PNG или WebP. Для Cloudflare-версии — до 1,2 МБ на файл.</small></label>
         <div class="form-actions"><a class="button button-outline" href="{{ url_for('admin_dashboard') }}">Отмена</a><button class="button button-primary" type="submit">Сохранить профиль <span>↗</span></button></div>
     </form>
 </section>
