@@ -68,7 +68,7 @@ class Default(WorkerEntrypoint):
         url = URL.new(request.url)
         if request.method == "POST" and url.pathname == "/admin/login":
             try:
-                form = await request.clone().formData()
+                form = await request.clone().form_data()
                 supplied_password = form.get("password") or ""
                 if await _verify_admin_password(
                     str(supplied_password), str(admin_password), str(secret_key)
