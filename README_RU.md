@@ -122,7 +122,7 @@ portfolio_site/
 ├── setup.py               # создание локальных секретов
 ├── setup.bat              # первая настройка Windows
 ├── run.bat                # запуск сайта
-├── requirements.txt       # зависимости Python
+├── requirements-local.txt       # зависимости Python
 ├── README_RU.md           # эта инструкция
 ├── instance/              # база SQLite
 ├── static/

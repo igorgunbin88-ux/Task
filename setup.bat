@@ -32,7 +32,7 @@ if errorlevel 1 goto venv_failed
 if errorlevel 1 goto settings_failed
 ".venv\Scripts\python.exe" -m pip install --upgrade pip
 if errorlevel 1 goto install_failed
-".venv\Scripts\python.exe" -m pip install -r requirements.txt
+".venv\Scripts\python.exe" -m pip install -r requirements-local.txt
 if errorlevel 1 goto install_failed
 
 echo.
