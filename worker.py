@@ -1,5 +1,6 @@
 from workers import WorkerEntrypoint, wsgi
-from werkzeug.security import generate_password_hash
+from js import Headers, Object, Request, TextEncoder, Uint8Array, URL, crypto
+from pyodide.ffi import to_js
 
 import app as portfolio
 from cloudflare_adapter import remove_d1_image, save_d1_image, serve_static
@@ -10,6 +11,34 @@ from cloudflare_adapter import remove_d1_image, save_d1_image, serve_static
 portfolio.save_image = save_d1_image
 portfolio.remove_image = remove_d1_image
 portfolio.app.view_functions["static"] = serve_static
+
+_encoder = TextEncoder.new()
+_ADMIN_HASH_ITERATIONS = 600_000
+
+
+async def _derive_admin_hash(password, secret_key):
+    key = await crypto.subtle.importKey(
+        "raw",
+        _encoder.encode(str(password)),
+        "PBKDF2",
+        False,
+        ["deriveBits"],
+    )
+    algorithm = to_js({
+        "name": "PBKDF2",
+        "salt": _encoder.encode("portfolio-admin-v1:" + str(secret_key)),
+        "iterations": _ADMIN_HASH_ITERATIONS,
+        "hash": "SHA-256",
+    }, dict_converter=Object.fromEntries)
+    result = await crypto.subtle.deriveBits(algorithm, key, 256)
+    return bytes(Uint8Array.new(result).to_py())
+
+
+async def _verify_admin_password(password, admin_password, secret_key):
+    expected = await _derive_admin_hash(admin_password, secret_key)
+    supplied = await _derive_admin_hash(password, secret_key)
+    import secrets
+    return secrets.compare_digest(expected, supplied)
 
 
 class Default(WorkerEntrypoint):
@@ -26,8 +55,22 @@ class Default(WorkerEntrypoint):
 
         portfolio.app.config["SECRET_KEY"] = str(secret_key)
         portfolio.app.config["SESSION_COOKIE_SECURE"] = True
-        portfolio.ADMIN_PASSWORD_HASH = generate_password_hash(
-            str(admin_password), method="pbkdf2:sha256"
-        )
 
+        # Never trust a client-supplied verification header.
+        headers = Headers.new(request.headers)
+        headers.delete("X-Worker-Admin-Verified")
+
+        url = URL.new(request.url)
+        if request.method == "POST" and url.pathname == "/admin/login":
+            form = await request.clone().formData()
+            supplied_password = form.get("password") or ""
+            if await _verify_admin_password(
+                str(supplied_password), str(admin_password), str(secret_key)
+            ):
+                headers.set("X-Worker-Admin-Verified", "1")
+
+        request = Request.new(
+            request,
+            to_js({"headers": headers}, dict_converter=Object.fromEntries),
+        )
         return await wsgi.fetch(portfolio.app, request, self.env)
