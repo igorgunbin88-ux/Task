@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "task",
+  "main": "worker.py",
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": ["python_workers"],
+  "assets": {
+    "directory": "./static",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "portfolio_db",
+      "database_id": "71ecf446-66df-478d-9c5d-4c2cdcb8ad3d"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "UPLOADS",
+      "bucket_name": "task-portfolio-uploads"
+    }
+  ]
+}
